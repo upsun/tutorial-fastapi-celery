@@ -16,7 +16,7 @@ applications:
       commands:
         start: "uv run uvicorn main:app --host 0.0.0.0 --port $PORT"
     mounts:
-      '/app/data':
+      'data':
         source: service
         service: storage
         source_path: shared
@@ -43,7 +43,7 @@ applications:
       commands:
         start: "uv run celery -A tasks worker --loglevel=info --concurrency=4"
     mounts:
-      '/app/data':
+      'data':
         source: service
         service: storage
         source_path: shared
@@ -76,7 +76,7 @@ applications:
           echo "Flower database already exists at /app/db/flower.db"
         fi
     mounts:
-      '/app/db':
+      'db':
         source: storage
         source_path: db
     web:
