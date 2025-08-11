@@ -7,7 +7,7 @@ load_dotenv()
 broker = os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/0")
 backend = os.getenv("CELERY_RESULT_BACKEND", "redis://localhost:6379/0")
 
-# Basic authentication (optional)
+# Basic authentication (optional) - Flower expects a list for this one
 basic_auth = os.getenv("FLOWER_BASIC_AUTH", "admin:admin").split(",")
 
 # Server configuration
@@ -18,16 +18,11 @@ address = "0.0.0.0"
 auto_refresh = True
 refresh_interval = 30000  # 30 seconds
 
-# Task columns to display
-tasks_columns = [
-    'name', 'uuid', 'state', 'args', 'kwargs', 'result', 'received', 'started', 
-    'timestamp', 'runtime', 'worker', 'exchange', 'routing_key', 'retries', 'revoked'
-]
+# Task columns to display (comma-separated string for Flower)
+tasks_columns = 'name,uuid,state,args,kwargs,result,received,started,timestamp,runtime,worker,exchange,routing_key,retries,revoked'
 
-# Worker columns to display
-worker_columns = [
-    'name', 'status', 'active', 'processed', 'load_avg', 'pool', 'pool_size'
-]
+# Worker columns to display (comma-separated string for Flower)
+worker_columns = 'name,status,active,processed,load_avg,pool,pool_size'
 
 # URL prefix (useful for reverse proxy setups)
 url_prefix = os.getenv("FLOWER_URL_PREFIX", "")

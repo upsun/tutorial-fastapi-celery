@@ -4,7 +4,7 @@ import hashlib
 import json
 from typing import Dict, Any, Optional, Tuple
 import structlog
-from urllib.parse import urlparse, urljoin, robotparser
+from urllib.parse import urlparse, urljoin
 from urllib.robotparser import RobotFileParser
 import requests
 from bs4 import BeautifulSoup
@@ -18,19 +18,31 @@ class WebScraper:
     """Web content scraping and processing"""
     
     def __init__(self, storage_path: str = "/app/data"):
+        # Use local ./data directory if /app/data doesn't exist (for development)
+        if not os.path.exists(storage_path) and storage_path == "/app/data":
+            storage_path = "./data"
+        
         self.storage_path = storage_path
         self.results_path = os.path.join(storage_path, "results")
         self.cache_path = os.path.join(storage_path, "cache")
         self.logs_path = os.path.join(storage_path, "logs")
         
-        # Create directories
+        # Create directories (with error handling for read-only filesystems)
         for path in [self.results_path, self.cache_path, self.logs_path]:
-            os.makedirs(path, exist_ok=True)
+            try:
+                os.makedirs(path, exist_ok=True)
+            except (OSError, PermissionError) as e:
+                logger.warning("Could not create storage directory", 
+                              path=path, error=str(e))
+                # Continue without failing - directories might be created later or mounted
         
-        # Setup OpenAI
-        self.openai_client = openai.OpenAI(
-            api_key=os.getenv("OPENAI_API_KEY")
-        )
+        # Setup OpenAI (optional for development)
+        openai_api_key = os.getenv("OPENAI_API_KEY")
+        if openai_api_key:
+            self.openai_client = openai.OpenAI(api_key=openai_api_key)
+        else:
+            self.openai_client = None
+            logger.warning("No OpenAI API key found - summarization will use fallback method")
         
         # Request session with retry strategy
         self.session = requests.Session()
@@ -102,6 +114,9 @@ class WebScraper:
     def cache_content(self, url: str, content_data: Dict[str, Any]) -> None:
         """Cache scraped content"""
         try:
+            # Ensure cache directory exists
+            os.makedirs(self.cache_path, exist_ok=True)
+            
             url_hash = self.get_url_hash(url)
             cache_file = os.path.join(self.cache_path, f"{url_hash}.json")
             
@@ -224,6 +239,10 @@ class WebScraper:
     @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=4, max=10))
     def generate_summary(self, content: str, title: str, summary_type: str = "standard") -> Dict[str, str]:
         """Generate summary using OpenAI"""
+        # If no OpenAI client, use fallback immediately
+        if not self.openai_client:
+            return self._fallback_summary(content, summary_type)
+        
         try:
             # Configure prompts based on summary type
             prompts = {
@@ -275,23 +294,38 @@ class WebScraper:
             
         except Exception as e:
             logger.error("OpenAI summarization failed", error=str(e))
-            
-            # Fallback: extractive summary (first few sentences)
-            sentences = content.split('. ')[:3]
-            fallback_summary = '. '.join(sentences)
-            if fallback_summary and not fallback_summary.endswith('.'):
-                fallback_summary += '.'
-            
-            return {
-                "summary": fallback_summary or "Summary not available due to processing error.",
-                "model": "fallback",
-                "summary_type": summary_type,
-                "tokens_used": 0
-            }
+            return self._fallback_summary(content, summary_type)
+    
+    def _fallback_summary(self, content: str, summary_type: str = "standard") -> Dict[str, str]:
+        """Generate fallback summary without OpenAI"""
+        # Simple extractive summary based on type
+        word_limits = {
+            "brief": 1,      # 1 sentence
+            "standard": 3,   # 3 sentences  
+            "detailed": 6    # 6 sentences
+        }
+        
+        sentence_count = word_limits.get(summary_type, 3)
+        sentences = content.split('. ')[:sentence_count]
+        fallback_summary = '. '.join(sentences)
+        
+        # Ensure proper ending punctuation
+        if fallback_summary and not fallback_summary.endswith('.'):
+            fallback_summary += '.'
+        
+        return {
+            "summary": fallback_summary or "Summary not available due to processing error.",
+            "model": "fallback",
+            "summary_type": summary_type,
+            "tokens_used": 0
+        }
     
     def save_result(self, task_id: str, result_data: Dict[str, Any]) -> None:
         """Save processing result to shared storage"""
         try:
+            # Ensure results directory exists
+            os.makedirs(self.results_path, exist_ok=True)
+            
             result_file = os.path.join(self.results_path, f"{task_id}.json")
             
             with open(result_file, 'w', encoding='utf-8') as f:
