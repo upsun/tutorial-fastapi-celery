@@ -66,6 +66,15 @@ applications:
         uv sync --frozen
         # Verify flower is available
         uv run python -c "import flower; print('Flower installed successfully')"
+      deploy: |
+        # Initialize Flower SQLite database if it doesn't exist
+        mkdir -p /app/db
+        if [ ! -f /app/db/flower.db ]; then
+          echo "Initializing Flower database at /app/db/flower.db"
+          uv run python -c "import sqlite3; import os; conn = sqlite3.connect('/app/db/flower.db'); conn.execute('CREATE TABLE IF NOT EXISTS flower_info (version TEXT)'); conn.execute('INSERT OR IGNORE INTO flower_info VALUES (\"1.0\")'); conn.commit(); conn.close(); print('Flower database initialized successfully')"
+        else
+          echo "Flower database already exists at /app/db/flower.db"
+        fi
     mounts:
       '/app/db':
         source: storage
