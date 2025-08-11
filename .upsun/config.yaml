@@ -25,7 +25,8 @@ applications:
         CELERY_BROKER_URL: "redis://redis.internal:6379/0"
         CELERY_RESULT_BACKEND: "redis://redis.internal:6379/0"
         REDIS_URL: "redis://redis.internal:6379/0"
-
+    relationships: 
+      redis: "redis:redis"
   worker:
     source:
       root: worker
@@ -52,7 +53,8 @@ applications:
         CELERY_BROKER_URL: "redis://redis.internal:6379/0"
         CELERY_RESULT_BACKEND: "redis://redis.internal:6379/0"
         REDIS_URL: "redis://redis.internal:6379/0"
-
+    relationships: 
+      redis: "redis:redis"
   flower:
     source:
       root: monitoring
@@ -74,7 +76,8 @@ applications:
         CELERY_BROKER_URL: "redis://redis.internal:6379/0"
         CELERY_RESULT_BACKEND: "redis://redis.internal:6379/0"
         REDIS_URL: "redis://redis.internal:6379/0"
-
+    relationships: 
+      redis: "redis:redis"
 services:
   redis:
     type: redis:7.0
