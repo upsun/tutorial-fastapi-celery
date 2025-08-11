@@ -1,0 +1,75 @@
+applications:
+  api:
+    source:
+      root: api
+    type: python:3.13
+    dependencies:
+      python3:
+        uv: "*"
+    hooks:
+      build: |
+        # Use uv for fast dependency installation
+        uv sync --frozen
+    web:
+      commands:
+        start: "uvicorn main:app --host 0.0.0.0 --port $PORT"
+    variables:
+      env:
+        CELERY_BROKER_URL: "redis://redis.internal:6379/0"
+        CELERY_RESULT_BACKEND: "redis://redis.internal:6379/0"
+        REDIS_URL: "redis://redis.internal:6379/0"
+
+  worker:
+    source:
+      root: worker
+    type: python:3.13
+    dependencies:
+      python3:
+        uv: "*"
+    hooks:
+      build: |
+        # Use uv for fast dependency installation
+        uv sync --frozen
+    web:
+      commands:
+        start: "celery -A tasks worker --loglevel=info --concurrency=4"
+    variables:
+      env:
+        CELERY_BROKER_URL: "redis://redis.internal:6379/0"
+        CELERY_RESULT_BACKEND: "redis://redis.internal:6379/0"
+        REDIS_URL: "redis://redis.internal:6379/0"
+
+  flower:
+    source:
+      root: monitoring
+    type: python:3.13
+    dependencies:
+      python3:
+        uv: "*"
+    hooks:
+      build: |
+        # Use uv for fast dependency installation
+        uv sync --frozen
+    web:
+      commands:
+        start: "celery -A tasks flower --port=$PORT"
+    variables:
+      env:
+        CELERY_BROKER_URL: "redis://redis.internal:6379/0"
+        CELERY_RESULT_BACKEND: "redis://redis.internal:6379/0"
+        REDIS_URL: "redis://redis.internal:6379/0"
+
+services:
+  redis:
+    type: redis:7.0
+
+routes:
+  "https://api.{default}/":
+    type: upstream
+    upstream: "api:http"
+  "https://monitor.{default}/":
+    type: upstream
+    upstream: "flower:http"
+  "https://www.{default}/":
+    type: redirect
+    to: "https://api.{default}/"
