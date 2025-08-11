@@ -6,16 +6,14 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, validator
-from typing import Optional, List, Dict, Any
+from typing import Optional, Dict, Any
 import time
 from celery import Celery
 
 from shared import (
     api_config, setup_logging, get_logger,
-    ValidationError, FileProcessingError, FileTooLargeError, InvalidFileTypeError,
-    TaskProcessingError, BaseApplicationError, create_error_response,
-    generate_uuid, format_bytes, DataValidator, Timer,
-    log_api_request, log_api_response
+    ValidationError, TaskProcessingError, BaseApplicationError, create_error_response,
+    generate_uuid, Timer, log_api_request, log_api_response
 )
 
 # Setup logging
@@ -62,8 +60,6 @@ async def application_exception_handler(request: Request, exc: BaseApplicationEr
         "UNAUTHORIZED": 401,
         "FORBIDDEN": 403,
         "RATE_LIMITED": 429,
-        "FILE_TOO_LARGE": 413,
-        "INVALID_FILE_TYPE": 400,
         "TASK_TIMEOUT": 408,
         "EXTERNAL_SERVICE_UNAVAILABLE": 503,
     }
