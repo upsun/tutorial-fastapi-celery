@@ -81,12 +81,13 @@ applications:
         source_path: db
     web:
       commands:
-        start: "uv run celery -A tasks flower --port=$PORT"
+        start: "uv run celery -A tasks flower --port=$PORT --db=sqlite:///app/db/flower.db"
     variables:
       env:
         CELERY_BROKER_URL: "redis://redis.internal:6379/0"
         CELERY_RESULT_BACKEND: "redis://redis.internal:6379/0"
         REDIS_URL: "redis://redis.internal:6379/0"
+        FLOWER_DB_URL: "sqlite:///app/db/flower.db"
 
 services:
   redis:
