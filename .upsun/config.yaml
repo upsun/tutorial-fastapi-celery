@@ -6,6 +6,7 @@ applications:
     dependencies:
       python3:
         uv: "*"
+        uvicorn: "*"
     hooks:
       build: |
         # Use uv for fast dependency installation
