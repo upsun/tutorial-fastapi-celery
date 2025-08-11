@@ -18,6 +18,15 @@ def main():
     port = os.getenv('PORT', '5555')
     broker_url = os.getenv('CELERY_BROKER_URL', 'redis://localhost:6379/0')
     
+    # Ensure database directory exists for local development
+    db_dir = '/app/db'
+    if not os.path.exists(db_dir):
+        try:
+            os.makedirs(db_dir, exist_ok=True)
+            print(f"Created database directory: {db_dir}")
+        except (OSError, PermissionError):
+            print(f"Warning: Could not create {db_dir}, using local directory")
+    
     print(f"Starting Flower monitoring dashboard on port {port}")
     print(f"Broker: {broker_url}")
     

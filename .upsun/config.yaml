@@ -66,6 +66,10 @@ applications:
         uv sync --frozen
         # Verify flower is available
         uv run python -c "import flower; print('Flower installed successfully')"
+    mounts:
+      '/app/db':
+        source: storage
+        source_path: db
     web:
       commands:
         start: "uv run celery -A tasks flower --port=$PORT"

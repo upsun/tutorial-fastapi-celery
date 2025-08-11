@@ -1,7 +1,32 @@
 import os
+import logging
 from dotenv import load_dotenv
 
 load_dotenv()
+
+# Setup logging for config
+logger = logging.getLogger(__name__)
+
+# Ensure database directory exists (with error handling for read-only filesystems)
+def ensure_db_directory():
+    """Ensure the database directory exists"""
+    db_path = os.getenv("FLOWER_DB_URL", "sqlite:///app/db/flower.db")
+    if db_path.startswith("sqlite:///"):
+        db_file = db_path.replace("sqlite:///", "")
+        db_dir = os.path.dirname(db_file)
+        if db_dir and not os.path.exists(db_dir):
+            try:
+                os.makedirs(db_dir, exist_ok=True)
+                logger.info(f"Created database directory: {db_dir}")
+            except (OSError, PermissionError) as e:
+                logger.warning(f"Could not create database directory {db_dir}: {e}")
+                # For local development, fall back to current directory
+                if db_dir == "/app/db":
+                    return "sqlite:///flower.db"
+    return db_path
+
+# Initialize database directory
+db_url = ensure_db_directory()
 
 # Flower configuration
 broker = os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/0")
@@ -30,8 +55,8 @@ url_prefix = os.getenv("FLOWER_URL_PREFIX", "")
 # Persistent mode
 persistent = True
 
-# Database URL for persistent mode
-db = os.getenv("FLOWER_DB_URL", "sqlite:///flower.db")
+# Database URL for persistent mode (use mounted storage path on Upsun)
+db = db_url
 
 # Maximum number of tasks to keep in memory
 max_tasks = 10000
