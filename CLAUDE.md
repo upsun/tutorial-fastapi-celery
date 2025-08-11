@@ -4,13 +4,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is a demonstration repository for building async AI pipelines using FastAPI + Celery, designed to be deployed on Upsun as a multi-app architecture. The project will showcase:
+This is a demonstration repository for building async web content processing pipelines using FastAPI + Celery, designed to be deployed on Upsun as a multi-app architecture. The project showcases:
 
 - FastAPI web application with async endpoints
 - Celery task queue with Redis as message broker
-- AI/ML pipeline orchestration for document and image processing
+- Web scraping and content summarization using OpenAI API
 - Flower dashboard for monitoring Celery workers
 - Multi-app deployment configuration for Upsun platform
+- Shared storage for result persistence across containers
 
 ## Current State
 
@@ -22,8 +23,8 @@ The repository is now fully implemented with a complete FastAPI + Celery AI pipe
 - **UV Package Manager** - Fast dependency resolution with reproducible builds
 - **FastAPI Application** - Production-ready API with comprehensive error handling and validation
 - **Celery Workers** - Full task definitions with AI/ML processing capabilities
-- **Document Processing** - Text summarization, analysis with AI integration
-- **Image Processing** - Image analysis, captioning with computer vision capabilities
+- **Web Scraping** - Complete web content extraction with BeautifulSoup and readability
+- **Content Summarization** - OpenAI-powered content summarization with multiple modes
 - **Flower Monitoring** - Web dashboard for Celery worker monitoring
 - **Shared Utilities** - Configuration management, logging, exceptions, utilities (copied to each service)
 - **Upsun Deployment** - Complete `.upsun/config.yaml` for multi-app deployment with UV
@@ -57,8 +58,8 @@ docker-compose down
 
 The project implements a complete multi-service architecture:
 
-1. **FastAPI Application** (`api/`) - Main web service with comprehensive API endpoints
-2. **Celery Workers** (`worker/`) - Background task processors for AI/ML operations
+1. **FastAPI Application** (`api/`) - Main web service with web content processing endpoints
+2. **Celery Workers** (`worker/`) - Background task processors for web scraping and summarization
 3. **Redis** - Message broker and result backend (via Docker Compose)
 4. **Flower** (`monitoring/`) - Web-based monitoring dashboard
 5. **Shared Utilities** (`shared/`) - Common configuration, logging, and utilities
@@ -71,7 +72,7 @@ The project implements a complete multi-service architecture:
 
 ## Development Commands
 
-The project is fully implemented. Use these commands for development and testing:
+The project is fully implemented with web content processing. Use these commands for development and testing:
 
 ### Installation
 ```bash
@@ -95,6 +96,9 @@ uv sync  # Install dependencies (if not done)
 cd worker
 uv sync  # Install dependencies (if not done)
 .venv/bin/celery -A tasks worker --loglevel=info --concurrency=4
+
+# Set OpenAI API key for summarization
+export OPENAI_API_KEY=your_openai_api_key
 
 # Monitoring Service (optional, in another terminal)
 cd monitoring
@@ -139,10 +143,11 @@ docker-compose down
 
 The project is feature-complete for demonstration purposes. For production use or further development, consider:
 
-### Current AI/ML Capabilities
-- **Document Processing**: Text summarization and analysis with mock AI
-- **Image Processing**: Image analysis and captioning with computer vision
-- **Extensible Pipeline**: Easy to add new AI tasks and models
+### Current Web Processing Capabilities
+- **Web Scraping**: URL validation, robots.txt compliance, content extraction
+- **Content Summarization**: OpenAI-powered summarization (brief, standard, detailed)
+- **Result Storage**: Shared storage system with JSON persistence and caching
+- **Extensible Pipeline**: Easy to add new web processing tasks
 
 ### Production Enhancements
 1. **Authentication & Authorization**: Add JWT tokens, user management
@@ -157,6 +162,8 @@ The project is feature-complete for demonstration purposes. For production use o
 ## Important Notes
 
 - This is an example/demo repository for an Upsun article
-- Focus on practical, deployable examples rather than complex AI models
-- Ensure all components work well in a multi-app Upsun deployment scenario
-- Keep the codebase clean and well-documented for tutorial purposes
+- Focuses on web scraping and OpenAI-based summarization (no heavy ML models)
+- All components are optimized for multi-app Upsun deployment
+- Uses shared storage for result persistence across containers
+- Includes comprehensive safety measures for web scraping (robots.txt, rate limiting)
+- Clean, well-documented codebase suitable for production deployment

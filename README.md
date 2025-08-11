@@ -1,6 +1,6 @@
-# FastAPI + Celery AI Pipeline
+# FastAPI + Celery Web Content Processor
 
-A comprehensive demonstration of building async AI pipelines using FastAPI + Celery, designed for deployment on Upsun as a multi-app architecture.
+A comprehensive demonstration of building async web content processing pipelines using FastAPI + Celery, designed for deployment on Upsun as a multi-app architecture.
 
 ## 🚀 Features
 
@@ -8,7 +8,7 @@ A comprehensive demonstration of building async AI pipelines using FastAPI + Cel
 - **Celery Task Queue**: Distributed task processing for AI/ML operations
 - **Redis Message Broker**: Fast and reliable message queuing
 - **Flower Monitoring**: Web-based monitoring dashboard for Celery workers
-- **AI/ML Pipeline**: Document and image processing with mock AI capabilities
+- **Web Content Processing**: Web scraping and content summarization using OpenAI
 - **Multi-App Architecture**: Designed for Upsun platform deployment
 - **Comprehensive Logging**: Structured logging with JSON output
 - **Error Handling**: Robust error handling with custom exception types
@@ -26,8 +26,7 @@ fastapi-celery/
 │   └── .venv/             # Virtual environment
 ├── worker/                # Celery worker processes (Upsun app)
 │   ├── tasks.py           # Celery task definitions
-│   ├── document_processing.py  # Document AI processing
-│   ├── image_processing.py     # Image AI processing
+│   ├── web_scraper.py      # Web content scraping and processing
 │   ├── pyproject.toml     # Worker service dependencies
 │   ├── uv.lock            # UV lock file for worker
 │   ├── shared/            # Local copy of shared utilities
@@ -62,8 +61,8 @@ The project uses the following key dependencies:
 
 - **Web Framework**: FastAPI, Uvicorn
 - **Task Queue**: Celery, Redis, Flower
-- **AI/ML**: Transformers, PyTorch, Pillow, LangChain, OpenAI
-- **Document Processing**: PyPDF2, python-docx
+- **AI/ML**: OpenAI API for content summarization
+- **Web Scraping**: BeautifulSoup, requests, readability-lxml
 - **Utilities**: Pydantic, python-dotenv, structlog, tenacity
 
 ## ⚙️ Configuration
@@ -86,9 +85,8 @@ API_PORT=8000
 LOG_LEVEL=INFO
 LOG_FORMAT=json
 
-# AI/ML (Optional)
+# AI/ML (Required for summarization)
 OPENAI_API_KEY=your_openai_api_key
-HUGGINGFACE_API_KEY=your_huggingface_key
 ```
 
 ### Optional Environment Variables
@@ -107,6 +105,10 @@ FLOWER_BASIC_AUTH=admin:admin
 
 # CORS Configuration
 CORS_ORIGINS=*
+
+# Web Scraping Configuration
+STORAGE_PATH=/app/data
+USER_AGENT=FastAPI-Celery-WebScraper/1.0
 ```
 
 ## 🚀 Quick Start
@@ -200,8 +202,7 @@ python test_system.py --verbose
 
 This will test:
 - API health checks
-- Document processing endpoints
-- Image processing endpoints  
+- Web content processing endpoints
 - Task status monitoring
 - Worker statistics
 
@@ -213,24 +214,21 @@ This will test:
 curl http://localhost:8000/health
 ```
 
-#### 2. Process a Document
+#### 2. Scrape and Summarize a Web Page
 
 ```bash
-curl -X POST "http://localhost:8000/tasks/document/process" \
+curl -X POST "http://localhost:8000/tasks/web/summarize" \
   -H "Content-Type: application/json" \
   -d '{
-    "text": "This is a test document for AI processing.",
-    "task_type": "summarize"
+    "url": "https://example.com/article",
+    "summary_type": "standard"
   }'
 ```
 
-#### 3. Process an Image
+#### 3. Get Task Result from Storage
 
 ```bash
-curl -X POST "http://localhost:8000/tasks/image/process" \
-  -H "Content-Type: multipart/form-data" \
-  -F "file=@test_image.jpg" \
-  -F "task_type=analyze"
+curl http://localhost:8000/tasks/{task_id}/result
 ```
 
 #### 4. Check Task Status
@@ -261,8 +259,8 @@ curl http://localhost:8000/tasks
 
 - `GET /` - API information
 - `GET /health` - Health check with dependencies
-- `POST /tasks/document/process` - Process documents
-- `POST /tasks/image/process` - Process images
+- `POST /tasks/web/summarize` - Scrape and summarize web pages
+- `GET /tasks/{task_id}/result` - Get detailed results from storage
 - `GET /tasks/{task_id}/status` - Get task status
 - `GET /tasks` - List active tasks
 - `GET /tasks/stats` - Worker statistics
@@ -286,8 +284,8 @@ The project uses Upsun's multi-app deployment with three separate applications:
    - Source root: `worker/`
    - Python 3.13 runtime
    - UV package manager for fast dependency resolution
-   - Heavy AI/ML dependencies (PyTorch, Transformers, OpenCV)
-   - Celery worker with AI processing capabilities
+   - Web scraping dependencies (BeautifulSoup, requests, readability)
+   - Celery worker with web content processing capabilities
 
 3. **Flower Application** (`monitoring/`)
    - Source root: `monitoring/`
@@ -351,9 +349,12 @@ Each application uses environment-based configuration:
 CELERY_BROKER_URL=redis://redis.internal:6379/0
 CELERY_RESULT_BACKEND=redis://redis.internal:6379/0
 
-# Optional AI/ML API keys (for worker)
+# Required AI/ML API keys (for worker)
 OPENAI_API_KEY=your_openai_key
-HUGGINGFACE_API_KEY=your_huggingface_key
+
+# Web Scraping Configuration
+STORAGE_PATH=/app/data
+USER_AGENT=FastAPI-Celery-WebScraper/1.0
 ```
 
 ## 🔧 Development

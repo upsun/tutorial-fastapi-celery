@@ -2,10 +2,10 @@ import sys
 import os
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 
-from fastapi import FastAPI, HTTPException, UploadFile, File, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, validator, root_validator
+from pydantic import BaseModel, validator
 from typing import Optional, List, Dict, Any
 import time
 from celery import Celery
@@ -23,8 +23,8 @@ setup_logging("api", api_config.log_level, api_config.log_format)
 logger = get_logger("api")
 
 app = FastAPI(
-    title="FastAPI Celery AI Pipeline",
-    description="Async AI pipeline for document and image processing using FastAPI + Celery",
+    title="FastAPI Celery Web Content Processor",
+    description="Async web content scraping and summarization using FastAPI + Celery",
     version="1.0.0",
     docs_url=api_config.docs_url,
     redoc_url=api_config.redoc_url,
@@ -164,59 +164,39 @@ class TaskResult(BaseModel):
     created_at: Optional[float] = None
     updated_at: Optional[float] = None
 
-class DocumentProcessRequest(BaseModel):
-    text: Optional[str] = None
-    url: Optional[str] = None
-    task_type: str = "summarize"
+class WebScrapeRequest(BaseModel):
+    url: str
+    summary_type: str = "standard"
     
-    @validator('task_type')
-    def validate_task_type(cls, v):
-        allowed_types = ['summarize', 'analyze']
+    @validator('summary_type')
+    def validate_summary_type(cls, v):
+        allowed_types = ['brief', 'standard', 'detailed']
         if v not in allowed_types:
-            raise ValueError(f'task_type must be one of {allowed_types}')
+            raise ValueError(f'summary_type must be one of {allowed_types}')
         return v
     
-    @validator('text', 'url')
-    def validate_content(cls, v, values, field):
-        # Check that either text or url is provided, but not both
-        if field.name == 'url' and v is not None:
-            text = values.get('text')
-            if text is not None:
-                raise ValueError('Provide either text or url, not both')
-        return v
-    
-    @root_validator
-    def validate_content_provided(cls, values):
-        text = values.get('text')
-        url = values.get('url')
-        if not text and not url:
-            raise ValueError('Either text or url must be provided')
-        return values
-
-class ImageProcessRequest(BaseModel):
-    task_type: str = "analyze"
-    
-    @validator('task_type')
-    def validate_task_type(cls, v):
-        allowed_types = ['analyze', 'caption']
-        if v not in allowed_types:
-            raise ValueError(f'task_type must be one of {allowed_types}')
-        return v
+    @validator('url')
+    def validate_url(cls, v):
+        if not v or not v.strip():
+            raise ValueError('URL cannot be empty')
+        if not v.startswith(('http://', 'https://')):
+            raise ValueError('URL must start with http:// or https://')
+        return v.strip()
 
 @app.get("/")
 async def root():
     """Root endpoint returning basic API information"""
     return {
-        "message": "FastAPI Celery AI Pipeline",
+        "message": "FastAPI Celery Web Content Processor",
         "status": "running",
         "version": "1.0.0",
         "endpoints": {
             "health": "/health",
             "docs": "/docs",
             "redoc": "/redoc",
-            "document_processing": "/tasks/document/process",
-            "image_processing": "/tasks/image/process",
+            "web_scraping": "/tasks/web/summarize",
             "task_status": "/tasks/{task_id}/status",
+            "task_result": "/tasks/{task_id}/result",
             "active_tasks": "/tasks"
         }
     }
@@ -256,148 +236,49 @@ async def health_check():
             }
         )
 
-@app.post("/tasks/document/process", response_model=TaskResponse)
-async def process_document(request: DocumentProcessRequest):
-    """Process document with summarization or analysis"""
-    with Timer("document_task_queue") as timer:
+@app.post("/tasks/web/summarize", response_model=TaskResponse)
+async def summarize_webpage(request: WebScrapeRequest):
+    """Scrape and summarize web page content"""
+    with Timer("web_scrape_task_queue") as timer:
         try:
-            # Validate input
-            if request.text and len(request.text.strip()) == 0:
-                raise ValidationError("Text cannot be empty")
-            
-            if request.url and not request.url.startswith(('http://', 'https://')):
-                raise ValidationError("URL must start with http:// or https://")
-            
             # Generate task ID
             task_id = generate_uuid()
             submission_time = time.time()
             
-            # Queue appropriate task
-            task_map = {
-                "summarize": "tasks.process_document_summarize",
-                "analyze": "tasks.process_document_analyze"
-            }
-            
-            task_name = task_map[request.task_type]
+            # Queue web scraping task
             task = celery_app.send_task(
-                task_name,
-                args=[request.text, request.url, task_id],
+                "tasks.summarize_webpage",
+                args=[request.url, task_id, request.summary_type],
                 task_id=task_id
             )
             
-            logger.info("Document processing task queued",
+            logger.info("Web scraping task queued",
                        task_id=task.id,
-                       task_type=request.task_type,
-                       has_text=bool(request.text),
-                       has_url=bool(request.url),
+                       url=request.url,
+                       summary_type=request.summary_type,
                        queue_time=timer.elapsed)
             
             return TaskResponse(
                 task_id=task.id,
                 status="queued",
-                message=f"Document {request.task_type} task queued successfully",
+                message=f"Web content summarization task queued successfully",
                 submitted_at=submission_time
             )
             
         except ValidationError as e:
-            logger.warning("Document processing validation failed", error=str(e))
+            logger.warning("Web scraping validation failed", error=str(e))
             raise e
         except Exception as e:
-            logger.error("Failed to queue document processing task",
+            logger.error("Failed to queue web scraping task",
                         error=str(e),
                         error_type=type(e).__name__,
+                        url=request.url,
                         queue_time=timer.elapsed)
             raise TaskProcessingError(
-                "Failed to queue document processing task",
-                task_name=request.task_type
+                "Failed to queue web scraping task",
+                task_name="summarize_webpage"
             )
 
-@app.post("/tasks/image/process", response_model=TaskResponse)
-async def process_image(file: UploadFile = File(...), task_type: str = "analyze"):
-    """Process image with analysis or captioning"""
-    with Timer("image_task_queue") as timer:
-        try:
-            # Validate task type
-            if task_type not in ['analyze', 'caption']:
-                raise ValidationError("Invalid task_type. Must be 'analyze' or 'caption'")
-            
-            # Validate file
-            if not file.content_type or not file.content_type.startswith("image/"):
-                raise InvalidFileTypeError(
-                    file.filename or "unknown",
-                    file.content_type or "unknown",
-                    ["image/jpeg", "image/png", "image/gif", "image/webp"]
-                )
-            
-            # Check file size
-            file_content = await file.read()
-            file_size = len(file_content)
-            max_size = api_config.max_file_size_mb * 1024 * 1024
-            
-            if file_size > max_size:
-                raise FileTooLargeError(
-                    file.filename or "unknown",
-                    file_size,
-                    max_size
-                )
-            
-            # Validate image file using DataValidator
-            is_valid, message = DataValidator.validate_image_file(
-                file.content_type,
-                file_size,
-                api_config.max_file_size_mb
-            )
-            
-            if not is_valid:
-                raise FileProcessingError(message, filename=file.filename)
-            
-            # Generate task ID and queue task
-            task_id = generate_uuid()
-            submission_time = time.time()
-            
-            task_map = {
-                "analyze": "tasks.process_image_analyze",
-                "caption": "tasks.process_image_caption"
-            }
-            
-            task_name = task_map[task_type]
-            task = celery_app.send_task(
-                task_name,
-                args=[file_content, file.filename, task_id],
-                task_id=task_id
-            )
-            
-            logger.info("Image processing task queued",
-                       task_id=task.id,
-                       task_type=task_type,
-                       filename=file.filename,
-                       file_size=format_bytes(file_size),
-                       content_type=file.content_type,
-                       queue_time=timer.elapsed)
-            
-            return TaskResponse(
-                task_id=task.id,
-                status="queued",
-                message=f"Image {task_type} task queued successfully",
-                submitted_at=submission_time
-            )
-            
-        except (ValidationError, FileProcessingError, FileTooLargeError, InvalidFileTypeError) as e:
-            logger.warning("Image processing validation failed",
-                          error=str(e),
-                          filename=file.filename if file else "unknown",
-                          content_type=file.content_type if file else "unknown")
-            raise e
-        except Exception as e:
-            logger.error("Failed to queue image processing task",
-                        error=str(e),
-                        error_type=type(e).__name__,
-                        filename=file.filename if file else "unknown",
-                        queue_time=timer.elapsed)
-            raise TaskProcessingError(
-                "Failed to queue image processing task",
-                task_name=task_type
-            )
 
 @app.get("/tasks/{task_id}/status", response_model=TaskResult)
 async def get_task_status(task_id: str):
@@ -440,13 +321,13 @@ async def get_task_status(task_id: str):
         elif task_result.state == "SUCCESS":
             # Task completed successfully
             result.result = task_result.result
-            if isinstance(task_result.result, dict) and 'timestamp' in task_result.result:
-                result.created_at = task_result.result['timestamp']
+            if isinstance(task_result.result, dict) and 'scraped_at' in task_result.result:
+                result.created_at = task_result.result['scraped_at']
         elif task_result.state == "FAILURE":
             # Task failed
             result.error = str(task_result.info)
-            if isinstance(task_result.info, dict) and 'timestamp' in task_result.info:
-                result.created_at = task_result.info['timestamp']
+            if isinstance(task_result.info, dict) and 'scraped_at' in task_result.info:
+                result.created_at = task_result.info['scraped_at']
         else:
             # Other states
             result.result = task_result.info if task_result.info else None
@@ -468,6 +349,46 @@ async def get_task_status(task_id: str):
                     error_type=type(e).__name__)
         raise TaskProcessingError(
             "Failed to retrieve task status",
+            task_id=task_id
+        )
+
+@app.get("/tasks/{task_id}/result")
+async def get_task_result(task_id: str):
+    """Get detailed result from shared storage"""
+    import json
+    try:
+        # Validate task ID format
+        if not task_id or len(task_id.strip()) == 0:
+            raise ValidationError("Task ID cannot be empty")
+        
+        # Try to read result from shared storage
+        result_file = f"/app/data/results/{task_id}.json"
+        if not os.path.exists(result_file):
+            # Fall back to Celery result
+            task_result = celery_app.AsyncResult(task_id)
+            if task_result.state == "SUCCESS":
+                return task_result.result
+            else:
+                raise HTTPException(status_code=404, detail="Result not found")
+        
+        with open(result_file, 'r', encoding='utf-8') as f:
+            result_data = json.load(f)
+        
+        logger.info("Task result retrieved from storage", task_id=task_id)
+        return result_data
+        
+    except ValidationError as e:
+        logger.warning("Task result validation failed", task_id=task_id, error=str(e))
+        raise e
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("Failed to get task result",
+                    task_id=task_id,
+                    error=str(e),
+                    error_type=type(e).__name__)
+        raise TaskProcessingError(
+            "Failed to retrieve task result",
             task_id=task_id
         )
 
@@ -530,10 +451,7 @@ async def get_task_stats():
             # Calculate summary statistics
             worker_count = len(stats["workers"])
             total_tasks_completed = sum(
-                worker_stats.get("total", {}).get("tasks.process_document_summarize", 0) +
-                worker_stats.get("total", {}).get("tasks.process_document_analyze", 0) +
-                worker_stats.get("total", {}).get("tasks.process_image_analyze", 0) +
-                worker_stats.get("total", {}).get("tasks.process_image_caption", 0)
+                worker_stats.get("total", {}).get("tasks.summarize_webpage", 0)
                 for worker_stats in stats["workers"].values()
                 if isinstance(worker_stats, dict) and "total" in worker_stats
             )
