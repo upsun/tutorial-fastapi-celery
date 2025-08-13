@@ -22,9 +22,9 @@ applications:
         source_path: shared
     variables:
       env:
-        CELERY_BROKER_URL: "redis://redis.internal:6379/0"
-        CELERY_RESULT_BACKEND: "redis://redis.internal:6379/0"
-        REDIS_URL: "redis://redis.internal:6379/0"
+        CELERY_BROKER_URL: "redis://$REDIS_HOST:$REDIS_PORT/0"
+        CELERY_RESULT_BACKEND: "redis://$REDIS_HOST:$REDIS_PORT/0"
+        REDIS_URL: "redis://$REDIS_HOST:$REDIS_PORT/0"
     relationships: 
       redis: "redis:redis"
   worker:
@@ -50,9 +50,9 @@ applications:
         source_path: shared
     variables:
       env:
-        CELERY_BROKER_URL: "redis://redis.internal:6379/0"
-        CELERY_RESULT_BACKEND: "redis://redis.internal:6379/0"
-        REDIS_URL: "redis://redis.internal:6379/0"
+        CELERY_BROKER_URL: "redis://$REDIS_HOST:$REDIS_PORT/0"
+        CELERY_RESULT_BACKEND: "redis://$REDIS_HOST:$REDIS_PORT/0"
+        REDIS_URL: "redis://$REDIS_HOST:$REDIS_PORT/0"
     relationships: 
       redis: "redis:redis"
   flower:
@@ -73,9 +73,9 @@ applications:
         start: "uv run celery -A tasks flower --port=$PORT"
     variables:
       env:
-        CELERY_BROKER_URL: "redis://redis.internal:6379/0"
-        CELERY_RESULT_BACKEND: "redis://redis.internal:6379/0"
-        REDIS_URL: "redis://redis.internal:6379/0"
+        CELERY_BROKER_URL: "redis://$REDIS_HOST:$REDIS_PORT/0"
+        CELERY_RESULT_BACKEND: "redis://$REDIS_HOST:$REDIS_PORT/0"
+        REDIS_URL: "redis://$REDIS_HOST:$REDIS_PORT/0"
     relationships: 
       redis: "redis:redis"
 services:

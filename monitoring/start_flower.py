@@ -16,7 +16,9 @@ def main():
     
     # Set up environment variables
     port = os.getenv('PORT', '5555')
-    broker_url = os.getenv('CELERY_BROKER_URL', 'redis://localhost:6379/0')
+    redis_host = os.getenv('REDIS_HOST', 'localhost')
+    redis_port = os.getenv('REDIS_PORT', '6379')
+    broker_url = os.getenv('CELERY_BROKER_URL', f'redis://{redis_host}:{redis_port}/0')
     
     # Ensure database directory exists for local development
     db_dir = '/app/db'

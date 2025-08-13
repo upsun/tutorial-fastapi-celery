@@ -3,9 +3,11 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-# Flower configuration
-broker = os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/0")
-backend = os.getenv("CELERY_RESULT_BACKEND", "redis://localhost:6379/0")
+# Flower configuration - Use environment variables with fallbacks
+redis_host = os.getenv("REDIS_HOST", "localhost")
+redis_port = os.getenv("REDIS_PORT", "6379")
+broker = os.getenv("CELERY_BROKER_URL", f"redis://{redis_host}:{redis_port}/0")
+backend = os.getenv("CELERY_RESULT_BACKEND", f"redis://{redis_host}:{redis_port}/0")
 
 # Basic authentication (optional) - Flower expects a list for this one
 basic_auth = os.getenv("FLOWER_BASIC_AUTH", "admin:admin").split(",")
